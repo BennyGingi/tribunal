@@ -314,6 +314,80 @@ describe("redirects", () => {
   });
 });
 
+// --- redirect header/body hygiene -------------------------------------------
+
+function hasHeader(headers: Record<string, string>, name: string): boolean {
+  return Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase());
+}
+
+describe("redirect credential hygiene", () => {
+  const SENSITIVE = {
+    Authorization: "Bearer secret",
+    Cookie: "session=abc",
+    "X-Api-Key": "k1",
+    "X-ApiKey": "k2",
+    "X-Auth": "a1",
+    "X-Custom-Token": "t1",
+    "X-Keep": "keep-me",
+  };
+
+  it("strips sensitive headers on a cross-origin redirect", async () => {
+    const { transport, calls } = recording((req) =>
+      req.url.includes("a.test") ? redirect("http://b.test/") : ok("done"),
+    );
+    const safeFetch = createSafeFetch({
+      resolve: staticResolve({ "a.test": [PUBLIC_A], "b.test": [PUBLIC_B] }),
+      transport,
+    });
+    await safeFetch("http://a.test/", { headers: SENSITIVE });
+
+    const second = calls[1]?.headers ?? {};
+    for (const name of [
+      "authorization",
+      "cookie",
+      "x-api-key",
+      "x-apikey",
+      "x-auth",
+      "x-custom-token",
+    ]) {
+      expect(hasHeader(second, name)).toBe(false);
+    }
+    // Non-sensitive headers survive the hop.
+    expect(hasHeader(second, "x-keep")).toBe(true);
+    expect(hasHeader(second, "user-agent")).toBe(true);
+  });
+
+  it("keeps sensitive headers on a same-origin redirect", async () => {
+    const { transport, calls } = recording((req) =>
+      req.url.endsWith("/two") ? ok("done") : redirect("/two"),
+    );
+    const safeFetch = createSafeFetch({
+      resolve: staticResolve({ "a.test": [PUBLIC_A] }),
+      transport,
+    });
+    await safeFetch("http://a.test/one", { headers: SENSITIVE });
+
+    const second = calls[1]?.headers ?? {};
+    expect(hasHeader(second, "authorization")).toBe(true);
+    expect(hasHeader(second, "x-api-key")).toBe(true);
+  });
+
+  it("drops the request body on a 303 that converts to GET", async () => {
+    const { transport, calls } = recording((req) =>
+      req.url.endsWith("/result") ? ok("done") : redirect("/result", 303),
+    );
+    const safeFetch = createSafeFetch({
+      resolve: staticResolve({ "a.test": [PUBLIC_A] }),
+      transport,
+    });
+    await safeFetch("http://a.test/submit", { method: "POST", body: "payload" });
+
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[1]?.method).toBe("GET");
+    expect(calls[1]?.body).toBeUndefined();
+  });
+});
+
 // --- size cap, timeout, error hygiene ---------------------------------------
 
 describe("resource limits", () => {

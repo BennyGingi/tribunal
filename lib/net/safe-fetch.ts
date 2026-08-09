@@ -99,6 +99,25 @@ const DEFAULT_MAX_REDIRECTS = 3;
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
+// Headers that must never cross an origin boundary on redirect. Intel adapters
+// pass API keys as request headers, so an upstream redirect to an
+// attacker-controlled host would otherwise exfiltrate our credentials.
+const SENSITIVE_HEADER_EXACT = new Set(["authorization", "cookie"]);
+const SENSITIVE_HEADER_PATTERN = /api[-_]?key|x-apikey|x-auth|token/i;
+
+function isSensitiveHeader(name: string): boolean {
+  const lower = name.toLowerCase();
+  return SENSITIVE_HEADER_EXACT.has(lower) || SENSITIVE_HEADER_PATTERN.test(lower);
+}
+
+function stripSensitiveHeaders(headers: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (!isSensitiveHeader(name)) out[name] = value;
+  }
+  return out;
+}
+
 // --- IP range classification -------------------------------------------------
 
 /**
@@ -395,7 +414,7 @@ export function createSafeFetch(deps: SafeFetchDeps = {}) {
 
     let method = options.method ?? "GET";
     let body = options.body;
-    const baseHeaders: Record<string, string> = { "user-agent": userAgent, ...options.headers };
+    let headers: Record<string, string> = { "user-agent": userAgent, ...options.headers };
 
     try {
       for (let redirects = 0; ;) {
@@ -406,7 +425,7 @@ export function createSafeFetch(deps: SafeFetchDeps = {}) {
           pinnedIp: pinned.address,
           family: pinned.family,
           method,
-          headers: baseHeaders,
+          headers,
           body,
           signal: controller.signal,
         });
@@ -423,6 +442,11 @@ export function createSafeFetch(deps: SafeFetchDeps = {}) {
           redirects += 1;
 
           const next = new URL(location, target);
+          // Strip credential-bearing headers when the redirect leaves the
+          // current origin, so an attacker-controlled hop cannot capture keys.
+          if (next.origin !== target.origin) {
+            headers = stripSensitiveHeaders(headers);
+          }
           // Drop the body and switch to GET on the method-changing redirects.
           if (
             res.status === 303 ||
