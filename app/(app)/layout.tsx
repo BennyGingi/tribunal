@@ -4,6 +4,19 @@ import { auth, signOut } from "@/auth";
 import { Nav } from "./nav";
 
 /**
+ * Force dynamic rendering for the whole authenticated route group.
+ *
+ * The production Content-Security-Policy (see `proxy.ts`) locks `script-src` to
+ * a per-request `'nonce-…' 'strict-dynamic'` with no `'unsafe-inline'`. Next can
+ * only stamp that nonce onto its framework scripts while server-rendering a
+ * request; a statically prerendered page has no request and therefore no nonce,
+ * so its scripts would be blocked. Every (app) route already resolves a session
+ * (`auth()` below), so it is dynamic in practice anyway — this makes the
+ * guarantee explicit and scopes it here, off the public routes.
+ */
+export const dynamic = "force-dynamic";
+
+/**
  * Application shell: persistent left navigation plus a header showing the
  * signed-in user, their role, and sign-out. When the viewer is the demo user, a
  * persistent banner makes the seeded-data tier explicit.

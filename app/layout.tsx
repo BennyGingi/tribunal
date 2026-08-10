@@ -4,19 +4,11 @@ import { fontVariables } from "@/lib/fonts";
 import "./globals.css";
 
 /**
- * Render every route dynamically.
- *
- * The Content-Security-Policy uses a per-request nonce (see `proxy.ts`): production
- * `script-src` trusts only `'nonce-…' 'strict-dynamic'`, with no `'unsafe-inline'`.
- * Next can only stamp that nonce onto its framework scripts while server-rendering a
- * request — a statically prerendered page has no request and therefore no nonce, so
- * its scripts would be blocked by that CSP. Opting the whole tree into dynamic
- * rendering is what makes the strict, no-`unsafe-inline` script policy actually work.
- * This is a cheap trade here: the app is an authenticated workbench whose pages are
- * already per-request (they resolve a session), so there is little static output to
- * give up.
+ * Root layout stays render-agnostic. `force-dynamic` lives on the (app) route
+ * group only (see `app/(app)/layout.tsx`), so authenticated routes get the
+ * per-request nonce CSP while public routes (sign-in, redirects) remain free to
+ * prerender.
  */
-export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
