@@ -31,25 +31,65 @@ const SESSION_COOKIES = [
 ];
 
 /**
+ * Top-level URL segments that belong to the authenticated (app) route group.
+ * These render dynamically (see `app/(app)/layout.tsx`), so Next can stamp the
+ * per-request nonce onto their scripts and they run under the strict CSP.
+ * Everything else — `/`, `/signin`, the 404 fallback, `/api/*` — may be
+ * statically prerendered and gets the static CSP instead (see `buildCsp`).
+ */
+const APP_ROUTE_PREFIXES = [
+  "/dashboard",
+  "/indicators",
+  "/email",
+  "/cases",
+  "/detections",
+  "/coverage",
+  "/settings",
+] as const;
+
+function isAppRoute(pathname: string): boolean {
+  return APP_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+/**
  * Build the Content-Security-Policy for one request.
  *
- * Production: `script-src` is locked to the per-request nonce plus `'strict-dynamic'`
- * — no `'unsafe-inline'`, no `'unsafe-eval'`. Next stamps its bootstrap script with
- * this nonce (it reads the nonce from the request's CSP header, set below) and
- * `'strict-dynamic'` propagates that trust to the chunks it loads.
+ * Three `script-src` modes:
  *
- * Development: the dev server's HMR / React-Refresh runtime uses `eval` and injects
- * unnonced inline scripts, so the strict policy would break the dev server. We relax
- * `script-src` with `'unsafe-eval' 'unsafe-inline'` in development only.
+ *  - Production, (app) route: locked to the per-request nonce plus
+ *    `'strict-dynamic'` — no `'unsafe-inline'`, no `'unsafe-eval'`. Next stamps
+ *    its bootstrap script with this nonce (it reads it from the request CSP
+ *    header set below) and `'strict-dynamic'` propagates that trust to the chunks
+ *    it loads. This is the real XSS control and it covers the whole authenticated
+ *    surface.
+ *  - Production, non-(app) route: `'self' 'unsafe-inline'`. These paths can be
+ *    statically prerendered (`/`, the 404 fallback), and a prerendered page has
+ *    no request and therefore no nonce — its inline bootstrap scripts and its
+ *    `'strict-dynamic'`-incompatible `<script src>` tags would be blocked by the
+ *    strict policy. `'unsafe-inline'` lets those static scripts run. The trade is
+ *    bounded: these routes carry no session and render no user-controlled data,
+ *    so the strict policy earns nothing there. Narrowing `force-dynamic` to the
+ *    (app) group is what lets them prerender at all.
+ *  - Development (either): the dev server's HMR / React-Refresh runtime uses
+ *    `eval` and injects unnonced inline scripts, so the strict policy would break
+ *    it. Relax with `'unsafe-eval' 'unsafe-inline'` in development only.
  *
- * `style-src` keeps `'unsafe-inline'` in both modes — React inline style attributes
- * and Next's injected `<style>` blocks cannot carry a nonce (documented in
- * `next.config.ts`). Scripts, the XSS-relevant surface, stay nonce-locked.
+ * `style-src` keeps `'unsafe-inline'` in every mode — React inline style
+ * attributes and Next's injected `<style>` blocks cannot carry a nonce
+ * (documented in `next.config.ts`). Scripts, the XSS-relevant surface, stay
+ * nonce-locked on the authenticated routes.
  */
-function buildCsp(nonce: string, isDev: boolean): string {
-  const scriptSrc = isDev
-    ? `'self' 'unsafe-eval' 'unsafe-inline'`
-    : `'self' 'nonce-${nonce}' 'strict-dynamic'`;
+function buildCsp(nonce: string, isDev: boolean, isApp: boolean): string {
+  let scriptSrc: string;
+  if (isDev) {
+    scriptSrc = `'self' 'unsafe-eval' 'unsafe-inline'`;
+  } else if (isApp) {
+    scriptSrc = `'self' 'nonce-${nonce}' 'strict-dynamic'`;
+  } else {
+    scriptSrc = `'self' 'unsafe-inline'`;
+  }
 
   return [
     `default-src 'self'`,
@@ -71,10 +111,12 @@ function buildCsp(nonce: string, isDev: boolean): string {
 }
 
 function clientIp(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]!.trim();
-  }
+  // Use the platform-normalized client IP (`x-real-ip`), which Vercel sets to
+  // the actual TCP peer and overwrites on every request. We deliberately do NOT
+  // key on the leftmost `x-forwarded-for` hop: a client can prepend arbitrary
+  // entries to that header (Vercel appends the real IP *after* them), so the
+  // first hop is attacker-controlled and would let a caller forge or rotate the
+  // rate-limit key at will.
   return req.headers.get("x-real-ip") ?? "unknown";
 }
 
@@ -87,14 +129,16 @@ function isSignInPost(req: NextRequest): boolean {
   );
 }
 
-export function proxy(req: NextRequest): NextResponse {
+export async function proxy(req: NextRequest): Promise<NextResponse> {
   // One nonce per request. `btoa` (not `Buffer`) because this runs on the edge
   // runtime, where Node's Buffer is unavailable.
   const nonce = btoa(crypto.randomUUID());
-  const csp = buildCsp(nonce, process.env.NODE_ENV !== "production");
+  const isDev = process.env.NODE_ENV !== "production";
+  const isApp = isAppRoute(req.nextUrl.pathname);
+  const csp = buildCsp(nonce, isDev, isApp);
 
   if (isSignInPost(req)) {
-    const result = checkSignInRateLimit(`signin:${clientIp(req)}`);
+    const result = await checkSignInRateLimit(`signin:${clientIp(req)}`);
     if (!result.ok) {
       const res = new NextResponse("Too Many Requests", {
         status: 429,
@@ -121,11 +165,14 @@ export function proxy(req: NextRequest): NextResponse {
     return res;
   }
 
-  // Forward the nonce and the CSP on the *request* so Next can read the nonce and
-  // stamp its framework scripts with it, then set the same CSP on the response.
+  // For (app) routes, forward the nonce and CSP on the *request* so Next reads the
+  // nonce and stamps its framework scripts with it. Non-(app) routes use the
+  // static CSP (no nonce), so there is nothing to forward and nothing to stamp.
   const requestHeaders = new Headers(req.headers);
-  requestHeaders.set("x-nonce", nonce);
-  requestHeaders.set("Content-Security-Policy", csp);
+  if (isApp) {
+    requestHeaders.set("x-nonce", nonce);
+    requestHeaders.set("Content-Security-Policy", csp);
+  }
 
   const res = NextResponse.next({ request: { headers: requestHeaders } });
   res.headers.set("Content-Security-Policy", csp);

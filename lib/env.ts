@@ -20,6 +20,12 @@ const optionalString = z.preprocess(
   z.string().min(1).optional(),
 );
 
+/** Like `optionalString`, but requires a valid URL when present. */
+const optionalUrl = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.url().optional(),
+);
+
 /** Server-only variables. Never bundled into client code. */
 const serverSchema = z.object({
   DATABASE_URL: z.url(),
@@ -27,6 +33,12 @@ const serverSchema = z.object({
   // Optional so local dev works with demo login alone.
   AUTH_GITHUB_ID: optionalString,
   AUTH_GITHUB_SECRET: optionalString,
+  // Upstash Redis for shared sign-in rate limiting (lib/auth/rate-limit.ts).
+  // Optional: when either is absent the limiter falls back to per-instance
+  // in-memory state and warns once at startup. Both must be set together to
+  // enable the shared limiter.
+  UPSTASH_REDIS_REST_URL: optionalUrl,
+  UPSTASH_REDIS_REST_TOKEN: optionalString,
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
