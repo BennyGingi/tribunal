@@ -64,4 +64,38 @@ export function parseEnv(source: Record<string, unknown> = process.env): Env {
   return serverResult.data;
 }
 
-export const env: Env = parseEnv(process.env);
+/**
+ * Build-time exception (see docs/DEPLOY.md and the CI workflow).
+ *
+ * `next build` imports server modules to compile them — including this one, via
+ * `lib/db/client.ts` and `auth.ts`. Importing must not throw. But CI builds with
+ * no `DATABASE_URL` and no `AUTH_SECRET`: the build compiles pages, it never
+ * opens a database connection or mints a session, so those secrets are genuinely
+ * absent and genuinely unneeded at that moment.
+ *
+ * Rather than smuggle a fake secret into the CI workflow (which would also mask a
+ * real misconfiguration at deploy time), we relax validation for the build phase
+ * only. Next sets `NEXT_PHASE=phase-production-build` while `next build` runs and
+ * at no other time. During that phase we fill any *missing* required secret with
+ * a syntactically valid placeholder so the schema passes and `neon(...)` can be
+ * constructed (the Neon HTTP driver parses the URL but opens no socket until a
+ * query runs, which never happens at build). Anything actually provided in the
+ * environment still wins and is still validated.
+ *
+ * At runtime — dev server, `next start`, serverless invocation — `NEXT_PHASE` is
+ * not this value, so validation is strict and boot still fails fast on a missing
+ * or malformed variable. The fail-fast guarantee is preserved everywhere a real
+ * request could be served.
+ */
+const BUILD_PHASE = process.env.NEXT_PHASE === "phase-production-build";
+
+/** Valid-shaped stand-ins used only to satisfy the schema during `next build`. */
+const BUILD_PLACEHOLDERS = {
+  DATABASE_URL: "postgresql://build:build@localhost:5432/build",
+  AUTH_SECRET: "build-time-placeholder-secret-000000000000",
+} as const;
+
+export const env: Env = BUILD_PHASE
+  ? // Placeholders first so a real value in process.env overrides them.
+    parseEnv({ ...BUILD_PLACEHOLDERS, ...process.env })
+  : parseEnv(process.env);
