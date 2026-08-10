@@ -10,7 +10,7 @@ import { can } from "@/lib/auth/authorize";
  * panel itself lands in Phase 2.
  */
 
-export const metadata = { title: "API keys · Tribunal" };
+export const metadata = { title: "API keys" };
 
 export default async function KeysPage() {
   const session = await auth();

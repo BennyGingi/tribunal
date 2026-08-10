@@ -1,26 +1,81 @@
+/* Tribunal design tokens — v1
+ * Source: Claude Design visual system.
+ * Drop into app/globals.css beneath the Tailwind import.
+ *
+ * Rules the tokens do not encode, enforce them in review:
+ *  - Serif (--font-display) is for the verdict word, screen titles, and case
+ *    names ONLY. If it appears on a button, it has failed.
+ *  - --color-brass appears in exactly one place: the Beam's fulcrum.
+ *  - --color-accent sits outside the severity ramp on purpose, so a focused
+ *    row never reads as a scored row.
+ *  - Malicious is the only solid-filled chip in the product.
+ *  - Every indicator, hash, and email header is mono, always, even in prose.
+ */
+
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Ground — blue-graphite, never pure black */
+  --color-ink: #101a24; /* canvas */
+  --color-slab: #16222f; /* panel */
+  --color-rule: #2b3b4d; /* hairlines */
+  --color-text: #dce5ee; /* primary text */
+  --color-muted: #8598ac; /* labels */
+  --color-brass: #b98a3a; /* fulcrum only */
+  --color-accent: #4fc3d9; /* links, focus rings, selection */
+
+  /* Verdict bands — blue → violet → amber → red.
+   * No green anywhere: the ramp must survive protanopia and deuteranopia,
+   * and each band carries a distinct luminance step so it also survives
+   * greyscale. Hue never carries a verdict alone. */
+  --color-verdict-benign: #2e6fa8; /* L* 47 · hairline outline, dimmest */
+  --color-verdict-low: #8f7be6; /* L* 58 · hairline outline, filled glyph */
+  --color-verdict-suspicious: #e9a13c; /* L* 72 · outline + 12% tint wash */
+  --color-verdict-malicious: #ff4b55; /* L* 55 · SOLID — the only solid chip */
+  --color-verdict-insufficient: #6e7f91; /* L* 52 · dashed border + 45° hatch */
+
+  /* Type roles — families are self-hosted by next/font (see lib/fonts.ts),
+   * which sets --font-spectral / --font-plex-sans / --font-jetbrains-mono on
+   * <html>. The literal names remain as fallbacks if a variable is absent. */
+  --font-display: var(--font-spectral), "Spectral", Georgia, serif;
+  --font-sans: var(--font-plex-sans), "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
+/* Light mode — designed, not inverted.
+ * Ground is cool paper grey: never white, never cream. Every band darkens to
+ * hold contrast. Chip treatments stay identical so muscle memory transfers.
+ * Amber drops nearly two steps because amber on paper is illegible at 12px. */
+@media (prefers-color-scheme: light) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --color-ink: #e9ebee;
+    --color-slab: #f5f7f9;
+    --color-rule: #c7cfd8;
+    --color-text: #16222f;
+    --color-muted: #5a6b7d;
+    --color-brass: #8a6520;
+    --color-accent: #0e7c90;
+
+    --color-verdict-benign: #1f5580;
+    --color-verdict-low: #5b49b8;
+    --color-verdict-suspicious: #9a6510;
+    --color-verdict-malicious: #c2192a;
+    --color-verdict-insufficient: #4e6072;
   }
 }
 
+/* Band glyphs — hue is never the only signal.
+ * ◇ benign · ◆ low · ▲ suspicious · ■ malicious · ⊘ insufficient */
+
+/* Ground defaults. Body is always sans; serif is opt-in per design rules. */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+/* Accent-coloured focus ring for keyboard users, per the token contract. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
