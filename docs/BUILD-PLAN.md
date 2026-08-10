@@ -40,7 +40,7 @@ What each interviewer type should see within 60 seconds of the demo:
 
 | Layer          | Choice                                                                | Why                                                                                |
 | -------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Framework      | Next.js 15, App Router, TypeScript strict                             | Your strongest stack; RSC suits read-heavy detail pages                            |
+| Framework      | Next.js 16, App Router, TypeScript strict                             | Your strongest stack; RSC suits read-heavy detail pages                            |
 | DB             | PostgreSQL on Neon                                                    | Chosen; branching is useful for preview deploys                                    |
 | ORM            | Drizzle + drizzle-kit migrations                                      | Lighter than Prisma, SQL-transparent, better for the jsonb-heavy enrichment tables |
 | Auth           | Auth.js v5, Drizzle adapter, GitHub OAuth + one-click demo login      | Demo login is essential for a public portfolio piece                               |
@@ -307,7 +307,7 @@ This is the section interviewers will poke. Build it in from Phase 0, and write 
 Each phase ends deployed and demoable. Estimates assume focused evenings and weekends alongside the job search — compress by cutting phases, not by cutting the security work.
 
 **Phase 0 — Foundation (3–4 days)**
-Repo, Next 15 + TS strict, Tailwind v4 + token layer, Drizzle + Neon + first migration, Auth.js with GitHub OAuth and demo login, app shell and navigation, Zod env validation, `safe-fetch` with its hostile-input test suite, GitHub Actions CI, Vercel project with preview deploys, `CLAUDE.md` conventions file.
+Repo, Next 16 + TS strict, Tailwind v4 + token layer, Drizzle + Neon + first migration, Auth.js with GitHub OAuth and demo login, app shell and navigation, Zod env validation, `safe-fetch` with its hostile-input test suite, GitHub Actions CI, Vercel project with preview deploys, `CLAUDE.md` conventions file.
 _Exit:_ an empty but deployed, authenticated, CI-green app.
 
 **Phase 1 — Enrichment core (1.5 weeks)**

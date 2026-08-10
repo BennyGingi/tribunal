@@ -8,7 +8,9 @@ A SOC analyst workbench: indicator enrichment across many threat-intel sources, 
 
 ## Stack
 
-Next.js 15 (App Router) · TypeScript strict · Drizzle ORM + Neon · Auth.js v5 · Tailwind v4 · shadcn/ui · TanStack Table · Zod · Vitest + MSW · Playwright · Upstash Redis · Leaflet · Recharts
+Next.js 16 (App Router) · TypeScript strict · Drizzle ORM + Neon · Auth.js v5 · Tailwind v4 · shadcn/ui · TanStack Table · Zod · Vitest + MSW · Playwright · Upstash Redis · Leaflet · Recharts
+
+Next 16 note (two things that already bit us): middleware is `proxy.ts`, not `middleware.ts` (renamed in 16); and `agentRules` must stay `false` in `next.config.ts` or the build rewrites `CLAUDE.md` on every run.
 
 ## Commands
 
