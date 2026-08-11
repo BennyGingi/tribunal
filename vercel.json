@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "//": "Vercel Hobby allows cron at most once per day, so this runs daily at 06:00 UTC. The cron is only a safety net: /api/enrich kicks the worker inline right after enqueueing, so this catches stragglers (retries whose backoff crossed the last inline drain), it is not the primary drain path.",
   "crons": [
     {
       "path": "/api/cron/worker",
-      "schedule": "* * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }

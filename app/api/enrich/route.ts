@@ -11,6 +11,7 @@
  */
 
 import { Ratelimit } from "@upstash/ratelimit";
+import { after } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { can, type Viewer } from "@/lib/auth/authorize";
@@ -21,6 +22,8 @@ import {
 } from "@/lib/auth/rate-limit";
 import { parseIndicator } from "@/lib/intel/parse";
 import { resolveIndicator } from "@/lib/intel/resolve";
+import { defaultWorkerDeps, processJobs } from "@/lib/intel/worker";
+import { createWorkerStore } from "@/lib/intel/worker-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -90,6 +93,21 @@ export async function POST(req: Request): Promise<Response> {
 
   const enqueueLive = can(viewer, "create_live_job");
   const result = await resolveIndicator(indicator, { enqueueLive });
+
+  // Kick the worker to drain what we just enqueued, so results land in seconds
+  // instead of waiting for the next cron tick. Fire-and-forget: `after` runs it
+  // once the response is on the wire, and the catch swallows any failure so a
+  // worker error can never turn a successful enqueue into a failed request. The
+  // cron in vercel.json remains the safety net for stragglers.
+  if (enqueueLive && result.pending.length > 0) {
+    after(async () => {
+      try {
+        await processJobs(defaultWorkerDeps(createWorkerStore()));
+      } catch {
+        // best-effort drain; the cron will pick up anything left behind
+      }
+    });
+  }
 
   return Response.json({
     indicatorId: result.indicatorId,

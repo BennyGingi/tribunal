@@ -12,6 +12,7 @@
  */
 
 import { createResolveStore } from "@/lib/intel/resolve-store";
+import { HEARTBEAT_FRAME, sseEvent } from "@/lib/sse/frame";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,11 +22,6 @@ const HEARTBEAT_MS = 15_000;
 // Cap a single connection's lifetime; the client reconnects (EventSource does so
 // automatically) rather than a serverless function running unbounded.
 const MAX_STREAM_MS = 55_000;
-
-/** Format one SSE event frame. Pure — unit tested. */
-export function sseEvent(event: string, data: unknown): string {
-  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-}
 
 export function GET(req: Request): Response {
   const id = new URL(req.url).searchParams.get("id");
@@ -97,7 +93,7 @@ export function GET(req: Request): Response {
       req.signal.addEventListener("abort", finish);
       if (req.signal.aborted) return finish();
 
-      heartbeatTimer = setInterval(() => send(": heartbeat\n\n"), HEARTBEAT_MS);
+      heartbeatTimer = setInterval(() => send(HEARTBEAT_FRAME), HEARTBEAT_MS);
       pollTimer = setInterval(() => void tick(), POLL_MS);
       void tick(); // emit immediately for the all-cached case
     },
