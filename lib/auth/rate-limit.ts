@@ -83,6 +83,20 @@ export function createInMemoryLimiter(): AsyncLimiter {
 }
 
 /**
+ * Build a Redis client from operator-configured env, or `null` when either
+ * variable is absent. Exported so other subsystems (the intel per-source
+ * limiter in lib/intel/rate-limit.ts) reuse the same client construction rather
+ * than duplicating the Upstash setup. `env` is injectable for tests.
+ */
+export function createRedisFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): Redis | null {
+  const url = env.UPSTASH_REDIS_REST_URL;
+  const token = env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? new Redis({ url, token }) : null;
+}
+
+/**
  * Build an Upstash-backed sliding-window limiter. Kept in its own function so it
  * is the single place the SDK is touched; `resolveLimiter` injects it and tests
  * mock the two modules it imports.

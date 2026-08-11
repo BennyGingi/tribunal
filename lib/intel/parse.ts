@@ -19,8 +19,10 @@
  *    path itself contains dots.
  */
 
-export type IndicatorType = "ip" | "domain" | "url" | "hash" | "email" | "cve";
-export type HashKind = "md5" | "sha1" | "sha256";
+// IndicatorType and HashKind are defined once in ./types (the intel contract).
+// Re-exported here so existing importers of the parser are unaffected.
+import type { HashKind, IndicatorType } from "./types";
+export type { HashKind, IndicatorType };
 
 export interface ParsedIndicator {
   type: IndicatorType;

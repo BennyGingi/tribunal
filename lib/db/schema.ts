@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { IndicatorType } from "@/lib/intel/parse";
+import type { IndicatorType } from "@/lib/intel/types";
 
 /**
  * Database schema. Users plus the Auth.js (@auth/drizzle-adapter) tables, and
