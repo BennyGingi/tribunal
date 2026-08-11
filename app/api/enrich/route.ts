@@ -1,0 +1,103 @@
+/**
+ * POST /api/enrich — resolve one indicator.
+ *
+ * Parses a raw string into an indicator, resolves it (fixture → cache → enqueue
+ * live jobs), and returns the indicator id plus current state. Rate limited per
+ * IP for anonymous callers and per user otherwise. Demo and anonymous callers
+ * may read the fixture and cache tiers but never create live jobs — enforced via
+ * `can(viewer, "create_live_job")` from lib/auth, the single authority.
+ *
+ * Runs on the Node runtime (it reaches Postgres) and is always dynamic.
+ */
+
+import { Ratelimit } from "@upstash/ratelimit";
+import { z } from "zod";
+import { auth } from "@/auth";
+import { can, type Viewer } from "@/lib/auth/authorize";
+import {
+  createRateLimiter,
+  createRedisFromEnv,
+  type RateLimitResult,
+} from "@/lib/auth/rate-limit";
+import { parseIndicator } from "@/lib/intel/parse";
+import { resolveIndicator } from "@/lib/intel/resolve";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const bodySchema = z.object({ q: z.string().min(1).max(2048) });
+
+// Enrich quota: generous enough for interactive triage, tight enough to blunt
+// scripted abuse. Shared Upstash window when configured, per-instance fallback
+// otherwise (mirrors the sign-in limiter's degradation).
+const ENRICH_LIMIT = 20;
+const ENRICH_WINDOW_MS = 60_000;
+
+let enrichLimiter: ((key: string) => Promise<RateLimitResult>) | null = null;
+
+function getEnrichLimiter(): (key: string) => Promise<RateLimitResult> {
+  if (enrichLimiter) return enrichLimiter;
+  const redis = createRedisFromEnv();
+  if (redis) {
+    const rl = new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(ENRICH_LIMIT, `${ENRICH_WINDOW_MS} ms`),
+      prefix: "tribunal:enrich",
+      analytics: false,
+    });
+    enrichLimiter = async (key) => {
+      const { success, remaining, reset } = await rl.limit(key);
+      return { ok: success, remaining, resetAt: reset };
+    };
+  } else {
+    const check = createRateLimiter({ limit: ENRICH_LIMIT, windowMs: ENRICH_WINDOW_MS });
+    enrichLimiter = (key) => Promise.resolve(check(key));
+  }
+  return enrichLimiter;
+}
+
+/** Platform-normalized client IP (see proxy.ts for why x-real-ip, not XFF). */
+function clientIp(req: Request): string {
+  return req.headers.get("x-real-ip") ?? "unknown";
+}
+
+export async function POST(req: Request): Promise<Response> {
+  const raw = await req.json().catch(() => null);
+  const body = bodySchema.safeParse(raw);
+  if (!body.success) {
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
+
+  const indicator = parseIndicator(body.data.q);
+  if (!indicator) {
+    return Response.json({ error: "unrecognized_indicator" }, { status: 422 });
+  }
+
+  const session = await auth();
+  const viewer: Viewer = session?.user ? { role: session.user.role } : null;
+
+  const key = session?.user ? `user:${session.user.id}` : `ip:${clientIp(req)}`;
+  const limit = await getEnrichLimiter()(key);
+  if (!limit.ok) {
+    return Response.json(
+      { error: "rate_limited" },
+      {
+        status: 429,
+        headers: { "Retry-After": String(Math.max(0, Math.ceil((limit.resetAt - Date.now()) / 1000))) },
+      },
+    );
+  }
+
+  const enqueueLive = can(viewer, "create_live_job");
+  const result = await resolveIndicator(indicator, { enqueueLive });
+
+  return Response.json({
+    indicatorId: result.indicatorId,
+    type: result.type,
+    canonicalValue: result.canonicalValue,
+    known: result.known,
+    pending: result.pending,
+    verdict: result.verdict,
+    live: enqueueLive,
+  });
+}

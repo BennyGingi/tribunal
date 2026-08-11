@@ -44,6 +44,14 @@ const serverSchema = z.object({
   VIRUSTOTAL_API_KEY: optionalString,
   ABUSEIPDB_API_KEY: optionalString,
   GREYNOISE_API_KEY: optionalString,
+  // Shared secret for the Vercel Cron worker route. Optional so the app boots
+  // without it, but the worker refuses every request when it is unset — so a
+  // production deployment MUST set it (Vercel Cron sends it as the Authorization
+  // bearer). Absent-means-locked is the safe default.
+  CRON_SECRET: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(16).optional(),
+  ),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
