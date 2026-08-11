@@ -39,6 +39,9 @@ const serverSchema = z.object({
   // enable the shared limiter.
   UPSTASH_REDIS_REST_URL: optionalUrl,
   UPSTASH_REDIS_REST_TOKEN: optionalString,
+  // Intel source keys. Optional: a source with no key resolves `no_key` and the
+  // demo still runs on the fixture tier. Server-side only, never client-exposed.
+  VIRUSTOTAL_API_KEY: optionalString,
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 

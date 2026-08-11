@@ -1,0 +1,24 @@
+{
+  "data": {
+    "id": "44d88612fea8a8f36de82e1278abb02f44d88612fea8a8f36de82e1278abb02f",
+    "type": "file",
+    "attributes": {
+      "last_analysis_stats": {
+        "harmless": 0,
+        "malicious": 45,
+        "suspicious": 2,
+        "undetected": 20,
+        "timeout": 1
+      },
+      "reputation": -88,
+      "total_votes": { "harmless": 3, "malicious": 210 },
+      "popular_threat_classification": {
+        "suggested_threat_label": "trojan.emotet/heur",
+        "popular_threat_category": [{ "value": "trojan", "count": 30 }]
+      },
+      "meaningful_name": "invoice_2024.exe",
+      "type_description": "Win32 EXE",
+      "names": ["invoice_2024.exe", "payload.bin"]
+    }
+  }
+}

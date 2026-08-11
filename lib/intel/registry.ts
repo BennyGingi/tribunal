@@ -8,13 +8,14 @@
  * `SOURCES` for callers.
  */
 
+import { virustotal } from "./sources/virustotal";
 import type { IndicatorType, IntelSource } from "./types";
 
 /**
- * Every registered source. Empty until adapters land (Task 1.3 ships no
- * adapters). Order is the default fan-out order for the worker.
+ * Every registered source. Adding a source is one line here plus its adapter
+ * file. Order is the default fan-out order for the worker.
  */
-export const SOURCES: IntelSource[] = [];
+export const SOURCES: IntelSource[] = [virustotal];
 
 /** Sources from `list` that support `type`. Pure; the binding below uses `SOURCES`. */
 export function sourcesForType(list: IntelSource[], type: IndicatorType): IntelSource[] {

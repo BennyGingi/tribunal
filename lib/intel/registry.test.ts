@@ -39,10 +39,12 @@ describe("registry pure helpers", () => {
   });
 });
 
-describe("registry bindings (no adapters registered yet)", () => {
-  it("exposes an empty source set", () => {
-    expect(allSources()).toEqual([]);
-    expect(sourcesSupporting("ip")).toEqual([]);
-    expect(sourceById("virustotal")).toBeUndefined();
+describe("registry bindings", () => {
+  it("registers VirusTotal and resolves it by id and type", () => {
+    expect(sourceById("virustotal")?.id).toBe("virustotal");
+    expect(allSources().map((s) => s.id)).toContain("virustotal");
+    expect(sourcesSupporting("ip").map((s) => s.id)).toContain("virustotal");
+    // VirusTotal does not cover CVEs.
+    expect(sourcesSupporting("cve").map((s) => s.id)).not.toContain("virustotal");
   });
 });
