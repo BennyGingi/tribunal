@@ -261,7 +261,7 @@ export function parseIndicators(input: string): ParseResult {
     if (token === "") continue;
     const parsed = parseIndicator(token);
     if (parsed) {
-      const key = `${parsed.type} ${parsed.value}`;
+      const key = `${parsed.type} ${parsed.value}`;
       if (!seen.has(key)) {
         seen.add(key);
         indicators.push(parsed);

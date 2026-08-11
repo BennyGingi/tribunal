@@ -26,13 +26,14 @@
  * different from `benign`, and this type keeps them structurally different too.
  */
 
+import { bandFor, BAND_THRESHOLDS, type Band } from "./bands";
 import { sourceById } from "./registry";
 import type { Assessment, SourceVerdict } from "./types";
 
-// --- public result types ----------------------------------------------------
-
-/** The four verdict bands, in ascending severity. Display labels live in the UI. */
-export type Band = "benign" | "low" | "suspicious" | "malicious";
+// Band boundaries and `bandFor` live in the dependency-free `./bands` leaf so the
+// UI can import them without pulling in the registry/adapter graph. Re-exported
+// here to keep `./score` the single import site for scoring callers.
+export { bandFor, BAND_THRESHOLDS, type Band };
 
 /** The assessments that carry scoring weight — `unknown` is excluded by construction. */
 export type UsableAssessment = Exclude<Assessment, "unknown">;
@@ -101,30 +102,8 @@ export const ASSESSMENT_VALUE: Record<UsableAssessment, number> = {
   benign: 0.0,
 };
 
-/**
- * Band boundaries on the 0–1 score, as `>=` lower bounds. Tuned so a lone
- * full-confidence malicious source (score 1.0) reads Malicious, a lone
- * suspicious source (0.5) reads Suspicious, and a benign-dominated mix decays to
- * Low then Benign. Re-tune here, never at a call site.
- */
-export const BAND_THRESHOLDS = {
-  low: 0.15,
-  suspicious: 0.4,
-  malicious: 0.75,
-} as const;
-
 /** Ascending severity rank, used to resolve competing overrides. */
 const BAND_RANK: Record<Band, number> = { benign: 0, low: 1, suspicious: 2, malicious: 3 };
-
-// --- banding ----------------------------------------------------------------
-
-/** The band a raw score falls in. Lower bounds are inclusive. */
-export function bandFor(score: number): Band {
-  if (score >= BAND_THRESHOLDS.malicious) return "malicious";
-  if (score >= BAND_THRESHOLDS.suspicious) return "suspicious";
-  if (score >= BAND_THRESHOLDS.low) return "low";
-  return "benign";
-}
 
 // --- overrides --------------------------------------------------------------
 
