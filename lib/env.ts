@@ -42,6 +42,8 @@ const serverSchema = z.object({
   // Intel source keys. Optional: a source with no key resolves `no_key` and the
   // demo still runs on the fixture tier. Server-side only, never client-exposed.
   VIRUSTOTAL_API_KEY: optionalString,
+  ABUSEIPDB_API_KEY: optionalString,
+  GREYNOISE_API_KEY: optionalString,
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 

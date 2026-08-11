@@ -22,7 +22,9 @@ import type { KeyProvider } from "./types";
  * cover it.
  */
 export const SOURCE_ENV_VARS: Record<string, string> = {
-  // virustotal: "VIRUSTOTAL_API_KEY",  // added with the adapter (Phase 1/2)
+  virustotal: "VIRUSTOTAL_API_KEY",
+  abuseipdb: "ABUSEIPDB_API_KEY",
+  greynoise: "GREYNOISE_API_KEY",
 };
 
 /**

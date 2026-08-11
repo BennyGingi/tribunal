@@ -1,0 +1,8 @@
+{
+  "errors": [
+    {
+      "detail": "Authentication failed. Your API key is either missing, incorrect, or revoked.",
+      "status": 401
+    }
+  ]
+}

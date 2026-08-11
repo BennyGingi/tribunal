@@ -8,6 +8,8 @@
  * `SOURCES` for callers.
  */
 
+import { abuseipdb } from "./sources/abuseipdb";
+import { greynoise } from "./sources/greynoise";
 import { virustotal } from "./sources/virustotal";
 import type { IndicatorType, IntelSource } from "./types";
 
@@ -15,7 +17,7 @@ import type { IndicatorType, IntelSource } from "./types";
  * Every registered source. Adding a source is one line here plus its adapter
  * file. Order is the default fan-out order for the worker.
  */
-export const SOURCES: IntelSource[] = [virustotal];
+export const SOURCES: IntelSource[] = [virustotal, abuseipdb, greynoise];
 
 /** Sources from `list` that support `type`. Pure; the binding below uses `SOURCES`. */
 export function sourcesForType(list: IntelSource[], type: IndicatorType): IntelSource[] {

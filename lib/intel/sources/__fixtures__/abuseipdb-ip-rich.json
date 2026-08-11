@@ -1,0 +1,23 @@
+{
+  "data": {
+    "ipAddress": "118.25.6.39",
+    "isPublic": true,
+    "ipVersion": 4,
+    "isWhitelisted": false,
+    "abuseConfidenceScore": 100,
+    "countryCode": "CN",
+    "usageType": "Data Center/Web Hosting/Transit",
+    "isp": "Tencent Cloud Computing",
+    "domain": "tencent.com",
+    "hostnames": [],
+    "isTor": false,
+    "totalReports": 42,
+    "numDistinctUsers": 17,
+    "lastReportedAt": "2026-08-10T20:55:14+00:00",
+    "reports": [
+      { "reportedAt": "2026-08-10T20:55:14+00:00", "categories": [18, 22] },
+      { "reportedAt": "2026-08-09T11:02:41+00:00", "categories": [14, 15] },
+      { "reportedAt": "2026-08-08T03:19:07+00:00", "categories": [22] }
+    ]
+  }
+}
