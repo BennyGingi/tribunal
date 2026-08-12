@@ -3,6 +3,7 @@ import {
   createInMemoryLimiter,
   createRateLimiter,
   createUpstashLimiter,
+  FAILOPEN_WARNING,
   FALLBACK_WARNING,
   resolveLimiter,
 } from "@/lib/auth/rate-limit";
@@ -84,6 +85,28 @@ describe("Upstash limiter (createUpstashLimiter)", () => {
       resetAt: 333,
     });
     expect(mockLimit).toHaveBeenCalledTimes(3);
+  });
+
+  it("fails open (allows) and warns once when the backend errors", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockLimit.mockRejectedValue(
+      new Error("NOPERM this user has no permissions to run the 'evalsha' command"),
+    );
+
+    const limiter = createUpstashLimiter("https://redis.example", "token");
+
+    const first = await limiter.limit("signin:1.2.3.4");
+    expect(first.ok).toBe(true);
+    expect(first.remaining).toBeGreaterThan(0);
+    expect(first.resetAt).toBeGreaterThan(Date.now());
+
+    // Still fails open on subsequent errors, but warns only the first time.
+    expect((await limiter.limit("signin:1.2.3.4")).ok).toBe(true);
+    expect((await limiter.limit("signin:5.6.7.8")).ok).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(FAILOPEN_WARNING, expect.stringContaining("NOPERM"));
+
+    warn.mockRestore();
   });
 });
 

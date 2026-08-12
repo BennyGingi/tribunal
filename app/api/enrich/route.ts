@@ -18,6 +18,7 @@ import { can, type Viewer } from "@/lib/auth/authorize";
 import {
   createRateLimiter,
   createRedisFromEnv,
+  FAILOPEN_WARNING,
   type RateLimitResult,
 } from "@/lib/auth/rate-limit";
 import { parseIndicator } from "@/lib/intel/parse";
@@ -48,9 +49,20 @@ function getEnrichLimiter(): (key: string) => Promise<RateLimitResult> {
       prefix: "tribunal:enrich",
       analytics: false,
     });
+    // Fail open on backend error, warning once — a limiter outage must never
+    // 500 the enrich endpoint it protects (mirrors createUpstashLimiter).
+    let warned = false;
     enrichLimiter = async (key) => {
-      const { success, remaining, reset } = await rl.limit(key);
-      return { ok: success, remaining, resetAt: reset };
+      try {
+        const { success, remaining, reset } = await rl.limit(key);
+        return { ok: success, remaining, resetAt: reset };
+      } catch (error) {
+        if (!warned) {
+          warned = true;
+          console.warn(FAILOPEN_WARNING, error instanceof Error ? error.message : error);
+        }
+        return { ok: true, remaining: ENRICH_LIMIT, resetAt: Date.now() + ENRICH_WINDOW_MS };
+      }
     };
   } else {
     const check = createRateLimiter({ limit: ENRICH_LIMIT, windowMs: ENRICH_WINDOW_MS });

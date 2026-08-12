@@ -113,13 +113,37 @@ export function createUpstashLimiter(url: string, token: string): AsyncLimiter {
     analytics: false,
   });
 
+  // Fail open on backend error, warning once. `warned` is per-limiter-instance
+  // state; the runtime singleton makes it fire once per process.
+  let warned = false;
   return {
     async limit(key: string): Promise<RateLimitResult> {
-      const { success, remaining, reset } = await ratelimit.limit(key);
-      return { ok: success, remaining, resetAt: reset };
+      try {
+        const { success, remaining, reset } = await ratelimit.limit(key);
+        return { ok: success, remaining, resetAt: reset };
+      } catch (error) {
+        if (!warned) {
+          warned = true;
+          // Log only the message — the error object can carry request details;
+          // never the token. Secrets stay off the log line (see CLAUDE.md).
+          console.warn(FAILOPEN_WARNING, error instanceof Error ? error.message : error);
+        }
+        return { ok: true, remaining: DEFAULT_LIMIT, resetAt: Date.now() + DEFAULT_WINDOW_MS };
+      }
     },
   };
 }
+
+/**
+ * Warning emitted when the Upstash backend is unreachable or errors and the
+ * limiter fails OPEN — see `createUpstashLimiter`. A limiter that 500s the
+ * endpoint it is meant to protect is worse than no limiter, so we allow the
+ * request and warn once rather than propagate the error.
+ */
+export const FAILOPEN_WARNING =
+  "[rate-limit] The shared Upstash limiter is unreachable or errored; failing " +
+  "OPEN (allowing requests) so a limiter outage cannot take down the endpoint " +
+  "it protects. Requests are unthrottled until the backend recovers.";
 
 /** The one warning we emit when falling back, so the operator is never guessing. */
 export const FALLBACK_WARNING =
