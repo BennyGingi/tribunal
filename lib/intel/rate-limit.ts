@@ -19,7 +19,11 @@
 
 import { Ratelimit } from "@upstash/ratelimit";
 import type { Redis } from "@upstash/redis";
-import { createRedisFromEnv, type RateLimitResult } from "@/lib/auth/rate-limit";
+import {
+  createRedisFromEnv,
+  FAILOPEN_WARNING,
+  type RateLimitResult,
+} from "@/lib/auth/rate-limit";
 import { sourceById } from "./registry";
 import type { TokenBucketConfig } from "./types";
 
@@ -81,10 +85,26 @@ function createUpstashSourceLimiter(
     return rl;
   }
 
+  // Fail open on backend error, warning once per instance. A per-source limiter
+  // outage must never stop enrichment — the worker should still reach the source
+  // rather than have a Redis error abort the job (mirrors the sign-in and enrich
+  // limiters). The source's own upstream quota is the backstop if we overshoot.
+  let warned = false;
   return {
     async take(sourceId) {
-      const { success, remaining, reset } = await forSource(sourceId).limit(sourceId);
-      return { ok: success, remaining, resetAt: reset };
+      try {
+        const { success, remaining, reset } = await forSource(sourceId).limit(sourceId);
+        return { ok: success, remaining, resetAt: reset };
+      } catch (error) {
+        if (!warned) {
+          warned = true;
+          // Log only the message — never the error object, which can carry the
+          // token (see CLAUDE.md: secrets stay off the log line).
+          console.warn(FAILOPEN_WARNING, error instanceof Error ? error.message : error);
+        }
+        const cfg = configFor(sourceId);
+        return { ok: true, remaining: cfg.capacity, resetAt: Date.now() };
+      }
     },
   };
 }
